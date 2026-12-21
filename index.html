@@ -1,0 +1,146 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Анализатор истины</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#0b1020;color:#f1f5f9;
+ font-family:Arial,sans-serif;padding:20px;
+}
+header{text-align:center;padding:25px 0}
+h1{color:#60a5fa;font-size:27px}
+.subtitle{color:#94a3b8}
+.container{max-width:850px;margin:auto}
+.panel{
+ background:#151e30;border:1px solid #334155;
+ border-radius:15px;padding:18px;margin:15px 0;
+}
+h2{font-size:19px;color:#93c5fd}
+button,.upload{
+ display:inline-block;background:#2563eb;color:white;
+ border:0;border-radius:9px;padding:13px 17px;
+ font-size:15px;margin:5px;cursor:pointer;
+}
+button:disabled{opacity:.5}
+video{
+ width:100%;max-height:420px;background:#020617;
+ border-radius:12px;margin-top:12px;
+}
+input[type=file]{max-width:100%;margin:12px 0}
+.stat{
+ background:#0b1222;border-radius:10px;
+ padding:13px;margin:10px 0;
+}
+.muted{color:#94a3b8;font-size:14px}
+footer{text-align:center;color:#64748b;padding:25px}
+</style>
+</head>
+<body>
+<div class="container">
+
+<header>
+<h1>АНАЛИЗАТОР ИСТИНЫ</h1>
+<p class="subtitle">Мультимодальная система анализа поведения</p>
+</header>
+
+<section class="panel">
+<h2>01. Видеонаблюдение</h2>
+<p class="muted">Загрузите видеозапись или включите камеру.</p>
+
+<input type="file" id="file" accept="video/*">
+
+<video id="video" controls playsinline></video>
+
+<button onclick="startCamera()">Включить камеру</button>
+<button onclick="stopCamera()">Выключить камеру</button>
+</section>
+
+<section class="panel">
+<h2>02. Анализ лица и мимики</h2>
+<div class="stat">Выражение лица: <span id="face">Ожидание данных</span></div>
+<div class="stat">Движения глаз: <span id="eyes">Ожидание данных</span></div>
+<div class="stat">Мимические изменения: <span id="mimic">Ожидание данных</span></div>
+</section>
+
+<section class="panel">
+<h2>03. Анализ голоса</h2>
+<div class="stat">Темп речи: <span id="speech">Ожидание данных</span></div>
+<div class="stat">Интонация: Ожидание данных</div>
+<div class="stat">Паузы: Ожидание данных</div>
+</section>
+
+<section class="panel">
+<h2>04. Анализ движений тела</h2>
+<div class="stat">Положение рук: Ожидание данных</div>
+<div class="stat">Положение ног: Ожидание данных</div>
+<div class="stat">Изменение позы: Ожидание данных</div>
+<div class="stat">Общая активность: Ожидание данных</div>
+</section>
+
+<section class="panel">
+<h2>05. Эмоциональное состояние</h2>
+<div class="stat">Эмоциональные признаки: Пока нет данных</div>
+<div class="stat">Изменение поведения: Пока нет данных</div>
+</section>
+
+<section class="panel">
+<h2>06. Совокупный отчёт</h2>
+<p class="muted">
+Здесь в дальнейшем будет формироваться отчёт
+на основе анализа видео, голоса, мимики и движений.
+</p>
+<div class="stat" id="result">Ожидание анализа...</div>
+<button onclick="report()">Сформировать тестовый отчёт</button>
+</section>
+
+<footer>
+АНАЛИЗАТОР ИСТИНЫ © 2026
+<br><br>
+Система исследовательского анализа поведения.
+Не является детектором лжи.
+</footer>
+</div>
+
+<script>
+const video=document.getElementById('video');
+let stream=null;
+
+document.getElementById('file').addEventListener('change',e=>{
+ const file=e.target.files[0];
+ if(!file)return;
+ stopCamera();
+ video.src=URL.createObjectURL(file);
+ video.play();
+});
+
+async function startCamera(){
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({
+   video:true,audio:true
+  });
+  video.srcObject=stream;
+  await video.play();
+ }catch(e){
+  alert('Не удалось включить камеру. Проверьте разрешения браузера.');
+ }
+}
+
+function stopCamera(){
+ if(stream){
+  stream.getTracks().forEach(track=>track.stop());
+  stream=null;
+ }
+ video.srcObject=null;
+}
+
+function report(){
+ document.getElementById('result').textContent=
+ 'Тестовый интерфейс работает. Для настоящего анализа необходимо подключить модели искусственного интеллекта.';
+}
+</script>
+</body>
+</html>
