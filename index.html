@@ -3,198 +3,1346 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Анализатор истины</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Анализатор поведения</title>
+
 <style>
-*{box-sizing:border-box}
-body{
- margin:0;padding:18px;background:#0b1020;
- color:#f1f5f9;font-family:Arial,sans-serif
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 16px;
+  background: #10131b;
+  color: #f3f5fa;
+  font-family: Arial, sans-serif;
 }
-.container{max-width:850px;margin:auto}
-header{text-align:center;padding:20px 0}
-h1{color:#60a5fa;font-size:26px}
-.panel{
- background:#151e30;border:1px solid #334155;
- border-radius:15px;padding:17px;margin:15px 0
+
+.container {
+  max-width: 850px;
+  margin: auto;
 }
-h2{font-size:19px;color:#93c5fd}
-button,select,.upload{
- background:#2563eb;color:white;border:0;
- border-radius:9px;padding:13px;margin:5px;
- font-size:14px;cursor:pointer
+
+h1 { text-align: center; font-size: 25px; }
+
+.subtitle {
+  text-align: center;
+  color: #aab2c5;
+  font-size: 13px;
 }
-button.active{background:#059669}
-button:disabled{opacity:.5}
-video{
- width:100%;max-height:430px;background:#020617;
- border-radius:12px;margin:12px 0
+
+.panel {
+  background: #1b2130;
+  border: 1px solid #30394c;
+  border-radius: 14px;
+  padding: 15px;
+  margin: 14px 0;
 }
-.stat{
- background:#0b1222;border-radius:9px;
- padding:13px;margin:9px 0
+
+h2 { font-size: 17px; margin-top: 0; }
+
+button, select, input {
+  border-radius: 9px;
+  padding: 12px;
+  border: 1px solid #46516a;
+  background: #293349;
+  color: white;
+  font-size: 14px;
 }
-.muted{color:#94a3b8;font-size:13px}
-.camera-buttons{display:flex;flex-wrap:wrap}
-.camera-buttons button{flex:1;min-width:130px}
-#cameraStatus{color:#34d399}
-footer{text-align:center;color:#64748b;padding:25px}
+
+button {
+  cursor: pointer;
+  margin: 4px 2px;
+}
+
+button.primary { background: #3269db; }
+button.active { background: #167d61; }
+button.danger { background: #923e49; }
+
+button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+video {
+  width: 100%;
+  max-height: 480px;
+  background: #05070b;
+  border-radius: 12px;
+}
+
+.video-wrap {
+  position: relative;
+  width: 100%;
+}
+
+canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.status {
+  color: #8ed8b8;
+  font-size: 13px;
+  margin-top: 10px;
+  overflow-wrap: anywhere;
+}
+
+.muted { color: #aab2c5; font-size: 13px; }
+
+.metric {
+  background: #252e40;
+  border-radius: 9px;
+  padding: 12px;
+  margin: 7px 0;
+}
+
+.metric strong {
+  display: block;
+  font-size: 20px;
+  margin-top: 5px;
+}
+
+.bar {
+  height: 8px;
+  background: #414b60;
+  border-radius: 8px;
+  overflow: hidden;
+  margin-top: 8px;
+}
+
+.bar span {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: #4a9cff;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+input, select { max-width: 100%; }
+
+input[type="text"] { width: 100%; }
+
+small { color: #aab2c5; }
+
+hr {
+  border: 0;
+  border-top: 1px solid #394258;
+  margin: 15px 0;
+}
+
+#report {
+  white-space: pre-wrap;
+  line-height: 1.5;
+  font-size: 13px;
+}
+
+.hidden { display: none; }
 </style>
 </head>
+
 <body>
 <div class="container">
 
-<header>
-<h1>АНАЛИЗАТОР ИСТИНЫ</h1>
-<p class="muted">Мультимодальная система анализа поведения</p>
-</header>
+<h1>АНАЛИЗАТОР ПОВЕДЕНИЯ</h1>
+<p class="subtitle">
+Лицо · Голос · Руки · Тело · Индивидуальные профили
+</p>
 
-<section class="panel">
-<h2>01. Видеонаблюдение</h2>
+<div class="panel">
+  <h2>1. Выбор источника</h2>
 
-<p>Выберите камеру:</p>
+  <div class="controls">
+    <button id="frontBtn" class="primary">Фронтальная камера</button>
+    <button id="backBtn">Основная камера</button>
+    <button id="stopBtn" class="danger">Остановить камеру</button>
+  </div>
 
-<div class="camera-buttons">
-<button id="frontBtn" onclick="startCamera('user')">
-Фронтальная камера
-</button>
-<button id="rearBtn" onclick="startCamera('environment')">
-Основная камера
-</button>
+  <div class="controls" style="margin-top:10px">
+    <button id="uploadBtn">Загрузить видео</button>
+    <button id="playBtn" disabled>Воспроизвести</button>
+    <button id="pauseBtn" disabled>Пауза</button>
+    <button id="stopVideoBtn" disabled>Закрыть видео</button>
+  </div>
+
+  <input
+    type="file"
+    id="videoFile"
+    accept="video/*"
+    class="hidden"
+  >
+
+  <div class="video-wrap" style="margin-top:12px">
+    <video id="video" autoplay muted playsinline></video>
+    <canvas id="overlay"></canvas>
+  </div>
+
+  <div id="cameraStatus" class="status">
+    Камера не запущена.
+  </div>
+
+  <div id="modelStatus" class="status">
+    Модели ещё не загружены.
+  </div>
+
+  <p class="muted">
+    Для первого запуска моделей требуется интернет.
+    После загрузки распознавание выполняется на устройстве.
+  </p>
 </div>
 
-<p id="cameraStatus">Камера не включена</p>
+<div class="panel">
+  <h2>2. Индивидуальный профиль</h2>
 
-<video id="video" controls playsinline></video>
+  <label class="muted">Выберите человека:</label>
+  <select id="profileSelect" style="width:100%;margin:8px 0">
+  </select>
 
-<button onclick="stopCamera()">Выключить камеру</button>
+  <input
+    type="text"
+    id="profileName"
+    placeholder="Имя нового профиля"
+  >
 
-<hr>
+  <div class="controls" style="margin-top:8px">
+    <button id="createProfileBtn" class="primary">
+      Создать профиль
+    </button>
+    <button id="deleteProfileBtn" class="danger">
+      Удалить профиль
+    </button>
+  </div>
 
-<p>Или загрузите видеозапись:</p>
-<input type="file" id="file" accept="video/*">
-</section>
+  <hr>
 
-<section class="panel">
-<h2>02. Анализ лица и мимики</h2>
-<div class="stat">Выражение лица: <span id="face">Ожидание данных</span></div>
-<div class="stat">Движения глаз: <span id="eyes">Ожидание данных</span></div>
-<div class="stat">Мимические изменения: <span id="mimic">Ожидание данных</span></div>
-</section>
+  <p class="muted">
+    Для формирования индивидуальной нормы необходимо
+    наблюдать человека в разных обычных ситуациях.
+    Чем больше качественных наблюдений, тем полезнее сравнение.
+  </p>
 
-<section class="panel">
-<h2>03. Анализ голоса</h2>
-<div class="stat">Темп речи: <span id="speech">Ожидание данных</span></div>
-<div class="stat">Интонация: Ожидание данных</div>
-<div class="stat">Паузы: Ожидание данных</div>
-<div class="stat">Громкость: Ожидание данных</div>
-</section>
+  <div class="controls">
+    <button id="learnBtn" class="primary" disabled>
+      Начать изучение нормы
+    </button>
+    <button id="finishLearnBtn" disabled>
+      Завершить изучение
+    </button>
+    <button id="resetBaselineBtn" class="danger">
+      Сбросить норму
+    </button>
+  </div>
 
-<section class="panel">
-<h2>04. Анализ движений тела</h2>
-<div class="stat">Положение рук: Ожидание данных</div>
-<div class="stat">Положение ног: Ожидание данных</div>
-<div class="stat">Изменение позы: Ожидание данных</div>
-<div class="stat">Положение головы: Ожидание данных</div>
-<div class="stat">Движения корпуса: Ожидание данных</div>
-</section>
-
-<section class="panel">
-<h2>05. Эмоциональное состояние</h2>
-<div class="stat">Эмоциональные признаки: Пока нет данных</div>
-<div class="stat">Изменение поведения: Пока нет данных</div>
-</section>
-
-<section class="panel">
-<h2>06. Совокупный отчёт</h2>
-<div class="stat" id="result">
-Ожидание данных для анализа
-</div>
-<button onclick="report()">Сформировать отчёт</button>
-</section>
-
-<footer>
-АНАЛИЗАТОР ИСТИНЫ © 2026<br><br>
-Исследовательская система анализа поведения.
-Не является детектором лжи.
-</footer>
+  <div id="profileStatus" class="status">
+    Профиль не выбран.
+  </div>
 </div>
 
-<script>
-const video=document.getElementById('video');
-const statusText=document.getElementById('cameraStatus');
+<div class="panel">
+  <h2>3. Анализ в реальном времени</h2>
 
-let stream=null;
-let currentCamera=null;
+  <div class="controls">
+    <button id="startAnalysisBtn" class="primary" disabled>
+      Начать анализ
+    </button>
+    <button id="stopAnalysisBtn" class="danger" disabled>
+      Остановить анализ
+    </button>
+  </div>
 
-async function startCamera(mode){
- try{
-  stopCamera();
+  <div class="grid">
+    <div class="metric">
+      Лицо
+      <strong id="faceResult">Не обнаружено</strong>
+    </div>
 
-  const constraints={
-   audio:true,
-   video:{
-    facingMode:{ideal:mode},
-    width:{ideal:1280},
-    height:{ideal:720}
-   }
+    <div class="metric">
+      Положение тела
+      <strong id="poseResult">Нет данных</strong>
+    </div>
+
+    <div class="metric">
+      Руки
+      <strong id="handsResult">Нет данных</strong>
+    </div>
+
+    <div class="metric">
+      Движение
+      <strong id="motionResult">Нет данных</strong>
+    </div>
+  </div>
+
+  <h2 style="margin-top:18px">Показатели мимики</h2>
+  <div id="faceMetrics" class="muted">
+    Ожидание данных лица.
+  </div>
+
+  <h2 style="margin-top:18px">Показатели тела</h2>
+  <div id="bodyMetrics" class="muted">
+    Ожидание данных тела.
+  </div>
+</div>
+
+<div class="panel">
+  <h2>4. Анализ звука</h2>
+
+  <button id="micBtn" class="primary">
+    Включить микрофон
+  </button>
+  <button id="micStopBtn" class="danger">
+    Выключить микрофон
+  </button>
+
+  <div class="metric">
+    Уровень звукового сигнала
+    <strong id="soundLevel">0%</strong>
+    <div class="bar"><span id="soundBar"></span></div>
+  </div>
+
+  <div class="metric">
+    Активность звука
+    <strong id="soundState">Нет данных</strong>
+  </div>
+
+  <p class="muted">
+    Здесь измеряется громкость и динамика звукового сигнала.
+    Это ещё не распознавание слов, эмоций или достоверности речи.
+  </p>
+</div>
+
+<div class="panel">
+  <h2>5. Сравнение с индивидуальной нормой</h2>
+
+  <div id="baselineResult" class="muted">
+    Сначала сформируйте индивидуальную норму.
+  </div>
+
+  <p class="muted">
+    Отклонение от привычных показателей не означает ложь
+    или определённую эмоцию. Оно может иметь множество причин.
+  </p>
+</div>
+
+<div class="panel">
+  <h2>6. Отчёт</h2>
+
+  <button id="reportBtn" class="primary">
+    Сформировать отчёт
+  </button>
+
+  <button id="copyReportBtn">
+    Скопировать отчёт
+  </button>
+
+  <div id="report" style="margin-top:12px">
+    Отчёт пока не сформирован.
+  </div>
+</div>
+
+<div class="panel">
+  <h2>7. Приватность и хранение</h2>
+  <p class="muted">
+    Профили и базовые показатели хранятся в локальном
+    хранилище браузера. Видео не сохраняется автоматически.
+    Не используйте приложение для скрытого наблюдения:
+    получайте согласие человека на анализ.
+  </p>
+  <p class="muted">
+    Удаление данных сайта в настройках браузера может
+    привести к потере профилей.
+  </p>
+</div>
+
+</div>
+
+<script type="module">
+
+import {
+  FaceLandmarker,
+  PoseLandmarker,
+  HandLandmarker,
+  FilesetResolver
+} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+
+const video = document.getElementById("video");
+const canvas = document.getElementById("overlay");
+const ctx = canvas.getContext("2d");
+
+const $ = id => document.getElementById(id);
+
+let faceModel = null;
+let poseModel = null;
+let handModel = null;
+
+let cameraStream = null;
+let animationId = null;
+let analysisActive = false;
+
+let audioContext = null;
+let analyser = null;
+let microphoneStream = null;
+let audioFrame = null;
+
+let currentProfile = null;
+let learning = false;
+
+let lastFrameTime = -1;
+let lastPose = null;
+
+let latest = {
+  face: false,
+  faceValues: {},
+  pose: false,
+  hands: 0,
+  motion: 0,
+  sound: 0,
+  timestamp: null
+};
+
+let session = [];
+let objectUrl = null;
+let videoSource = "none";
+
+const MODEL_BASE =
+  "https://storage.googleapis.com/mediapipe-models/";
+
+const profilesKey = "behavior_analyzer_profiles_v1";
+
+function loadProfiles() {
+  try {
+    return JSON.parse(localStorage.getItem(profilesKey) || "{}");
+  } catch {
+    return {};
+  }
+}
+
+let profiles = loadProfiles();
+
+function saveProfiles() {
+  localStorage.setItem(profilesKey, JSON.stringify(profiles));
+}
+
+function selectedProfile() {
+  return profiles[$("profileSelect").value] || null;
+}
+
+function refreshProfiles() {
+  const select = $("profileSelect");
+  const previous = select.value;
+
+  select.innerHTML = "";
+
+  Object.entries(profiles).forEach(([id, profile]) => {
+    const option = document.createElement("option");
+    option.value = id;
+    option.textContent = profile.name;
+    select.appendChild(option);
+  });
+
+  if (profiles[previous]) {
+    select.value = previous;
+  }
+
+  currentProfile = selectedProfile();
+  updateProfileStatus();
+}
+
+function updateProfileStatus() {
+  currentProfile = selectedProfile();
+
+  if (!currentProfile) {
+    $("profileStatus").textContent = "Профиль не выбран.";
+    return;
+  }
+
+  const count = currentProfile.samples?.length || 0;
+  const baseline = currentProfile.baseline;
+
+  $("profileStatus").textContent =
+    `Профиль: ${currentProfile.name}. ` +
+    `Наблюдений: ${count}. ` +
+    (baseline ? "Индивидуальная норма сформирована." :
+      "Индивидуальная норма ещё не сформирована.");
+}
+
+$("createProfileBtn").onclick = () => {
+  const name = $("profileName").value.trim();
+
+  if (!name) {
+    alert("Введите имя профиля.");
+    return;
+  }
+
+  const id = "person_" + Date.now();
+
+  profiles[id] = {
+    name,
+    samples: [],
+    baseline: null,
+    created: new Date().toISOString()
   };
 
-  stream=await navigator.mediaDevices.getUserMedia(constraints);
+  saveProfiles();
+  refreshProfiles();
+  $("profileSelect").value = id;
+  updateProfileStatus();
 
-  video.srcObject=stream;
-  video.controls=false;
-  await video.play();
+  $("profileName").value = "";
+};
 
-  currentCamera=mode;
+$("deleteProfileBtn").onclick = () => {
+  const id = $("profileSelect").value;
 
-  document.getElementById('frontBtn')
-   .classList.toggle('active',mode==='user');
+  if (!id) return;
 
-  document.getElementById('rearBtn')
-   .classList.toggle('active',mode==='environment');
+  if (!confirm("Удалить профиль и все его наблюдения?")) return;
 
-  statusText.textContent=
-   mode==='user'
-   ?'Фронтальная камера активна'
-   :'Основная камера активна';
+  delete profiles[id];
+  saveProfiles();
+  refreshProfiles();
+};
 
- }catch(error){
-  statusText.textContent='Ошибка камеры: '+error.message;
-  console.error(error);
- }
+$("profileSelect").onchange = () => {
+  currentProfile = selectedProfile();
+  updateProfileStatus();
+  updateBaseline();
+};
+
+$("resetBaselineBtn").onclick = () => {
+  const p = selectedProfile();
+
+  if (!p) return;
+
+  if (!confirm("Сбросить индивидуальную норму?")) return;
+
+  p.samples = [];
+  p.baseline = null;
+
+  saveProfiles();
+  updateProfileStatus();
+  updateBaseline();
+};
+
+function updateCanvasSize() {
+  const width = video.videoWidth || 640;
+  const height = video.videoHeight || 480;
+
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
 }
 
-function stopCamera(){
- if(stream){
-  stream.getTracks().forEach(track=>track.stop());
-  stream=null;
- }
- video.srcObject=null;
- currentCamera=null;
+async function startCamera(mode) {
+  stopCamera();
 
- document.getElementById('frontBtn').classList.remove('active');
- document.getElementById('rearBtn').classList.remove('active');
+  try {
+    cameraStream = await navigator.mediaDevices.getUserMedia({
+      audio: true,
+      video: {
+        facingMode: { ideal: mode },
+        width: { ideal: 1280 },
+        height: { ideal: 720 }
+      }
+    });
 
- statusText.textContent='Камера выключена';
+    video.srcObject = cameraStream;
+    videoSource = "camera";
+
+    await video.play();
+
+    $("cameraStatus").textContent =
+      mode === "user"
+        ? "Фронтальная камера работает."
+        : "Основная камера работает.";
+
+    $("frontBtn").classList.toggle("active", mode === "user");
+    $("backBtn").classList.toggle("active", mode === "environment");
+
+    $("startAnalysisBtn").disabled = false;
+
+    startAudioFromStream(cameraStream);
+
+  } catch (error) {
+    $("cameraStatus").textContent =
+      "Не удалось открыть камеру: " + error.message;
+  }
 }
 
-document.getElementById('file').addEventListener('change',e=>{
- const file=e.target.files[0];
- if(!file)return;
+function stopCamera() {
+  if (cameraStream) {
+    cameraStream.getTracks().forEach(track => track.stop());
+    cameraStream = null;
+  }
 
- stopCamera();
- video.srcObject=null;
- video.src=URL.createObjectURL(file);
- video.controls=true;
- video.play();
- statusText.textContent='Воспроизводится загруженное видео';
+  if (videoSource === "camera") {
+    video.pause();
+    video.srcObject = null;
+    videoSource = "none";
+  }
+
+  $("frontBtn").classList.remove("active");
+  $("backBtn").classList.remove("active");
+  $("cameraStatus").textContent = "Камера остановлена.";
+}
+
+$("frontBtn").onclick = () => startCamera("user");
+$("backBtn").onclick = () => startCamera("environment");
+$("stopBtn").onclick = stopCamera;
+
+$("uploadBtn").onclick = () => $("videoFile").click();
+
+$("videoFile").onchange = async event => {
+  const file = event.target.files[0];
+
+  if (!file) return;
+
+  if (!file.type.startsWith("video/")) {
+    alert("Выберите видеофайл.");
+    return;
+  }
+
+  stopCamera();
+  stopAnalysis();
+
+  if (objectUrl) URL.revokeObjectURL(objectUrl);
+
+  objectUrl = URL.createObjectURL(file);
+
+  video.srcObject = null;
+  video.src = objectUrl;
+  video.muted = false;
+  video.controls = true;
+  videoSource = "file";
+
+  try {
+    await video.play();
+
+    $("cameraStatus").textContent =
+      "Загружено видео: " + file.name;
+
+    $("playBtn").disabled = false;
+    $("pauseBtn").disabled = false;
+    $("stopVideoBtn").disabled = false;
+    $("startAnalysisBtn").disabled = false;
+
+  } catch (error) {
+    $("cameraStatus").textContent =
+      "Не удалось воспроизвести видео: " + error.message;
+  }
+};
+
+$("playBtn").onclick = () => video.play();
+$("pauseBtn").onclick = () => video.pause();
+
+$("stopVideoBtn").onclick = () => {
+  stopAnalysis();
+  video.pause();
+  video.removeAttribute("src");
+  video.load();
+
+  if (objectUrl) URL.revokeObjectURL(objectUrl);
+
+  objectUrl = null;
+  videoSource = "none";
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  $("cameraStatus").textContent = "Видео закрыто.";
+  $("startAnalysisBtn").disabled = true;
+  $("playBtn").disabled = true;
+  $("pauseBtn").disabled = true;
+  $("stopVideoBtn").disabled = true;
+  $("videoFile").value = "";
+};
+
+async function loadModels() {
+  if (faceModel && poseModel && handModel) return;
+
+  $("modelStatus").textContent =
+    "Загружаем нейросетевые модели. Это может занять время...";
+
+  try {
+    const vision = await FilesetResolver.forVisionTasks(
+      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+    );
+
+    faceModel = await FaceLandmarker.createFromOptions(vision, {
+      baseOptions: {
+        modelAssetPath:
+          MODEL_BASE +
+          "face_landmarker/float16/1/face_landmarker.task",
+        delegate: "GPU"
+      },
+      runningMode: "VIDEO",
+      numFaces: 1,
+      outputFaceBlendshapes: true
+    });
+
+    poseModel = await PoseLandmarker.createFromOptions(vision, {
+      baseOptions: {
+        modelAssetPath:
+          MODEL_BASE +
+          "pose_landmarker/float16/1/pose_landmarker.task",
+        delegate: "GPU"
+      },
+      runningMode: "VIDEO",
+      numPoses: 1
+    });
+
+    handModel = await HandLandmarker.createFromOptions(vision, {
+      baseOptions: {
+        modelAssetPath:
+          MODEL_BASE +
+          "hand_landmarker/float16/1/hand_landmarker.task",
+        delegate: "GPU"
+      },
+      runningMode: "VIDEO",
+      numHands: 2
+    });
+
+    $("modelStatus").textContent =
+      "Все три модели загружены. Распознавание готово.";
+
+    $("startAnalysisBtn").disabled = false;
+
+  } catch (error) {
+    $("modelStatus").textContent =
+      "Ошибка загрузки моделей: " + error.message +
+      ". Проверьте интернет и перезагрузите страницу.";
+
+    console.error(error);
+    throw error;
+  }
+}
+
+$("startAnalysisBtn").onclick = async () => {
+  try {
+    await loadModels();
+
+    if (!video.srcObject && !video.src) {
+      alert("Сначала включите камеру или загрузите видео.");
+      return;
+    }
+
+    if (video.readyState < 2) {
+      alert("Подождите загрузки видеопотока.");
+      return;
+    }
+
+    startAnalysis();
+
+  } catch {
+    alert("Не удалось подготовить модели. Проверьте соединение.");
+  }
+};
+
+function startAnalysis() {
+  if (analysisActive) return;
+
+  analysisActive = true;
+  session = [];
+
+  $("startAnalysisBtn").disabled = true;
+  $("stopAnalysisBtn").disabled = false;
+
+  $("cameraStatus").textContent = "Анализ выполняется.";
+
+  processFrame();
+}
+
+function stopAnalysis() {
+  analysisActive = false;
+
+  if (animationId) {
+    cancelAnimationFrame(animationId);
+    animationId = null;
+  }
+
+  $("startAnalysisBtn").disabled =
+    !(video.src || video.srcObject);
+
+  $("stopAnalysisBtn").disabled = true;
+}
+
+$("stopAnalysisBtn").onclick = stopAnalysis;
+
+function processFrame() {
+  if (!analysisActive) return;
+
+  if (video.readyState >= 2 && video.videoWidth > 0) {
+    const now = performance.now();
+
+    if (now !== lastFrameTime) {
+      lastFrameTime = now;
+
+      try {
+        updateCanvasSize();
+
+        const face = faceModel.detectForVideo(video, now);
+        const pose = poseModel.detectForVideo(video, now);
+        const hands = handModel.detectForVideo(video, now);
+
+        drawResults(face, pose, hands);
+        updateResults(face, pose, hands);
+
+      } catch (error) {
+        console.error("Ошибка обработки кадра:", error);
+      }
+    }
+  }
+
+  if (videoSource === "file" && video.ended) {
+    stopAnalysis();
+    $("cameraStatus").textContent =
+      "Видео закончилось. Анализ остановлен.";
+    return;
+  }
+
+  animationId = requestAnimationFrame(processFrame);
+}
+
+function drawPoint(point, color, radius = 3) {
+  if (!point) return;
+
+  ctx.beginPath();
+  ctx.arc(
+    point.x * canvas.width,
+    point.y * canvas.height,
+    radius,
+    0,
+    Math.PI * 2
+  );
+
+  ctx.fillStyle = color;
+  ctx.fill();
+}
+
+function drawLine(a, b, color) {
+  if (!a || !b) return;
+
+  ctx.beginPath();
+  ctx.moveTo(a.x * canvas.width, a.y * canvas.height);
+  ctx.lineTo(b.x * canvas.width, b.y * canvas.height);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+
+const poseConnections = [
+  [11,12],[11,13],[13,15],[12,14],[14,16],
+  [11,23],[12,24],[23,24],
+  [23,25],[25,27],[24,26],[26,28],
+  [27,29],[29,31],[28,30],[30,32]
+];
+
+const handConnections = [
+  [0,1],[1,2],[2,3],[3,4],
+  [0,5],[5,6],[6,7],[7,8],
+  [5,9],[9,10],[10,11],[11,12],
+  [9,13],[13,14],[14,15],[15,16],
+  [13,17],[17,18],[18,19],[19,20],
+  [0,17]
+];
+
+function drawResults(face, pose, hands) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  if (face.faceLandmarks?.length) {
+    const points = face.faceLandmarks[0];
+
+    for (let i = 0; i < points.length; i += 3) {
+      drawPoint(points[i], "#35e7a1", 1.7);
+    }
+  }
+
+  if (pose.landmarks?.length) {
+    const points = pose.landmarks[0];
+
+    poseConnections.forEach(([a,b]) => {
+      drawLine(points[a], points[b], "#ffca62");
+    });
+
+    points.forEach(point => {
+      if (point.visibility === undefined || point.visibility > 0.4) {
+        drawPoint(point, "#ffca62", 3);
+      }
+    });
+  }
+
+  if (hands.landmarks?.length) {
+    hands.landmarks.forEach(points => {
+      handConnections.forEach(([a,b]) => {
+        drawLine(points[a], points[b], "#65aaff");
+      });
+
+      points.forEach(point => {
+        drawPoint(point, "#65aaff", 2.5);
+      });
+    });
+  }
+}
+
+function getFaceValues(face) {
+  const values = {};
+
+  const categories =
+    face.faceBlendshapes?.[0]?.categories || [];
+
+  categories.forEach(item => {
+    values[item.categoryName] = item.score;
+  });
+
+  return values;
+}
+
+function average(values) {
+  if (!values.length) return 0;
+  return values.reduce((a,b) => a+b, 0) / values.length;
+}
+
+function getBodyFeatures(pose) {
+  if (!pose.landmarks?.length) return null;
+
+  const points = pose.landmarks[0];
+
+  const valid = points.filter(p =>
+    p.visibility === undefined || p.visibility > 0.4
+  );
+
+  if (!valid.length) return null;
+
+  const leftShoulder = points[11];
+  const rightShoulder = points[12];
+
+  const leftWrist = points[15];
+  const rightWrist = points[16];
+
+  const shoulderWidth = leftShoulder && rightShoulder
+    ? Math.abs(leftShoulder.x - rightShoulder.x)
+    : 0;
+
+  const wristHeight = [
+    leftWrist?.visibility > 0.4 ? leftWrist.y : null,
+    rightWrist?.visibility > 0.4 ? rightWrist.y : null
+  ].filter(v => v !== null);
+
+  return {
+    visiblePoints: valid.length,
+    shoulderWidth,
+    averageWristHeight: average(wristHeight)
+  };
+}
+
+function updateResults(face, pose, hands) {
+  const hasFace = !!face.faceLandmarks?.length;
+  const hasPose = !!pose.landmarks?.length;
+  const handCount = hands.landmarks?.length || 0;
+
+  const faceValues = getFaceValues(face);
+  const body = getBodyFeatures(pose);
+
+  let motion = 0;
+
+  if (hasPose) {
+    const current = pose.landmarks[0];
+
+    if (lastPose) {
+      const differences = current.map((p,i) => {
+        const old = lastPose[i];
+        if (!old) return 0;
+
+        return Math.hypot(p.x-old.x, p.y-old.y);
+      });
+
+      motion = average(differences) * 100;
+    }
+
+    lastPose = current.map(p => ({x:p.x,y:p.y}));
+  } else {
+    lastPose = null;
+  }
+
+  latest = {
+    face: hasFace,
+    faceValues,
+    pose: hasPose,
+    body,
+    hands: handCount,
+    motion,
+    sound: latest.sound,
+    timestamp: new Date().toISOString()
+  };
+
+  $("faceResult").textContent =
+    hasFace ? "Обнаружено" : "Не обнаружено";
+
+  $("poseResult").textContent =
+    hasPose ? "Обнаружено" : "Не обнаружено";
+
+  $("handsResult").textContent =
+    handCount + " кистей";
+
+  $("motionResult").textContent =
+    motion.toFixed(2) + " усл. ед.";
+
+  const important = [
+    "browInnerUp",
+    "browDownLeft",
+    "browDownRight",
+    "eyeBlinkLeft",
+    "eyeBlinkRight",
+    "jawOpen",
+    "mouthSmileLeft",
+    "mouthSmileRight",
+    "mouthFrownLeft",
+    "mouthFrownRight",
+    "cheekSquintLeft",
+    "cheekSquintRight"
+  ];
+
+  $("faceMetrics").innerHTML = "";
+
+  if (!hasFace) {
+    $("faceMetrics").textContent = "Лицо не обнаружено.";
+  } else {
+    important.forEach(key => {
+      const value = faceValues[key];
+
+      if (value === undefined) return;
+
+      const line = document.createElement("div");
+      line.className = "metric";
+      line.textContent =
+        key + ": " + (value * 100).toFixed(1) + "%";
+
+      $("faceMetrics").appendChild(line);
+    });
+  }
+
+  $("bodyMetrics").textContent = hasPose
+    ? `Видимых точек тела: ${body.visiblePoints}. ` +
+      `Ширина между плечами: ${body.shoulderWidth.toFixed(3)}. ` +
+      `Положение запястий: ${body.averageWristHeight.toFixed(3)}.`
+    : "Поза не обнаружена.";
+
+  const sample = {
+    faceValues,
+    body,
+    hands: handCount,
+    motion,
+    sound: latest.sound,
+    time: latest.timestamp
+  };
+
+  if (learning && currentProfile) {
+    currentProfile.samples.push(sample);
+
+    // Ограничиваем объём профиля
+    if (currentProfile.samples.length > 5000) {
+      currentProfile.samples.shift();
+    }
+
+    if (currentProfile.samples.length % 20 === 0) {
+      saveProfiles();
+      updateProfileStatus();
+    }
+  }
+
+  session.push(sample);
+
+  if (session.length > 10000) session.shift();
+
+  updateBaseline();
+}
+
+function numericFeatures(sample) {
+  const result = {
+    motion: sample.motion || 0,
+    hands: sample.hands || 0,
+    sound: sample.sound || 0
+  };
+
+  Object.entries(sample.faceValues || {}).forEach(([key,value]) => {
+    result["face_" + key] = value;
+  });
+
+  if (sample.body) {
+    result.shoulderWidth = sample.body.shoulderWidth;
+    result.wristHeight = sample.body.averageWristHeight;
+    result.visiblePoints = sample.body.visiblePoints;
+  }
+
+  return result;
+}
+
+function calculateBaseline(samples) {
+  const all = samples.map(numericFeatures);
+  const keys = new Set();
+
+  all.forEach(item =>
+    Object.keys(item).forEach(key => keys.add(key))
+  );
+
+  const result = {};
+
+  keys.forEach(key => {
+    const values = all
+      .map(item => item[key])
+      .filter(v => Number.isFinite(v));
+
+    if (!values.length) return;
+
+    result[key] = {
+      mean: average(values),
+      min: Math.min(...values),
+      max: Math.max(...values),
+      count: values.length
+    };
+  });
+
+  return result;
+}
+
+$("learnBtn").onclick = () => {
+  if (!selectedProfile()) {
+    alert("Сначала создайте профиль.");
+    return;
+  }
+
+  learning = true;
+  currentProfile = selectedProfile();
+
+  $("learnBtn").disabled = true;
+  $("finishLearnBtn").disabled = false;
+
+  $("profileStatus").textContent =
+    "Изучение индивидуальной нормы идёт...";
+};
+
+$("finishLearnBtn").onclick = () => {
+  learning = false;
+
+  const p = selectedProfile();
+
+  if (!p) return;
+
+  if (p.samples.length < 20) {
+    alert(
+      "Пока мало наблюдений. Желательно собрать больше данных."
+    );
+  } else {
+    p.baseline = calculateBaseline(p.samples);
+    saveProfiles();
+  }
+
+  $("learnBtn").disabled = false;
+  $("finishLearnBtn").disabled = true;
+
+  updateProfileStatus();
+  updateBaseline();
+};
+
+function updateBaseline() {
+  const p = selectedProfile();
+
+  if (!p?.baseline) {
+    $("baselineResult").textContent =
+      "Индивидуальная норма ещё не сформирована.";
+    return;
+  }
+
+  const current = numericFeatures(latest);
+  const lines = [];
+
+  Object.entries(current).forEach(([key,value]) => {
+    const base = p.baseline[key];
+
+    if (!base) return;
+
+    const difference = value - base.mean;
+
+    lines.push(
+      `${key}: текущее ${value.toFixed(3)}, ` +
+      `обычное ${base.mean.toFixed(3)}, ` +
+      `разница ${difference.toFixed(3)}`
+    );
+  });
+
+  $("baselineResult").textContent =
+    lines.length
+      ? lines.join("\n")
+      : "Недостаточно общих показателей для сравнения.";
+}
+
+async function startAudioFromStream(stream) {
+  stopAudio();
+
+  try {
+    audioContext = new (
+      window.AudioContext || window.webkitAudioContext
+    )();
+
+    await audioContext.resume();
+
+    analyser = audioContext.createAnalyser();
+    analyser.fftSize = 1024;
+
+    const source = audioContext.createMediaStreamSource(stream);
+
+    source.connect(analyser);
+
+    monitorAudio();
+  } catch (error) {
+    console.error("Audio error:", error);
+  }
+}
+
+async function startMicrophone() {
+  try {
+    microphoneStream =
+      await navigator.mediaDevices.getUserMedia({
+        audio: true
+      });
+
+    await startAudioFromStream(microphoneStream);
+
+    $("cameraStatus").textContent += " Микрофон включён.";
+
+  } catch (error) {
+    alert("Не удалось включить микрофон: " + error.message);
+  }
+}
+
+function monitorAudio() {
+  if (!analyser) return;
+
+  const data = new Uint8Array(analyser.fftSize);
+
+  analyser.getByteTimeDomainData(data);
+
+  let sum = 0;
+
+  for (let i = 0; i < data.length; i++) {
+    const normalized = (data[i] - 128) / 128;
+    sum += normalized * normalized;
+  }
+
+  const rms = Math.sqrt(sum / data.length);
+  const level = Math.min(100, rms * 300);
+
+  latest.sound = level;
+
+  $("soundLevel").textContent = level.toFixed(1) + "%";
+  $("soundBar").style.width = level + "%";
+
+  $("soundState").textContent =
+    level > 8 ? "Звуковая активность" : "Тишина или слабый звук";
+
+  audioFrame = requestAnimationFrame(monitorAudio);
+}
+
+function stopAudio() {
+  if (audioFrame) cancelAnimationFrame(audioFrame);
+
+  if (microphoneStream) {
+    microphoneStream.getTracks().forEach(track => track.stop());
+    microphoneStream = null;
+  }
+
+  if (audioContext) {
+    audioContext.close();
+    audioContext = null;
+  }
+
+  analyser = null;
+}
+
+$("micBtn").onclick = startMicrophone;
+$("micStopBtn").onclick = stopAudio;
+
+function generateReport() {
+  const p = selectedProfile();
+
+  const faceCount = session.filter(s =>
+    Object.keys(s.faceValues || {}).length > 0
+  ).length;
+
+  const bodyCount = session.filter(s => s.body).length;
+
+  const avgMotion = average(session.map(s => s.motion || 0));
+  const avgSound = average(session.map(s => s.sound || 0));
+
+  let report = "";
+
+  report += "ОТЧЁТ АНАЛИЗАТОРА ПОВЕДЕНИЯ\n";
+  report += "Дата: " + new Date().toLocaleString() + "\n";
+  report += "Профиль: " + (p?.name || "Не выбран") + "\n\n";
+
+  report += "Продолжительность наблюдений: " +
+    session.length + " кадровых измерений.\n";
+
+  report += "Кадры с распознанным лицом: " + faceCount + "\n";
+  report += "Кадры с распознанным телом: " + bodyCount + "\n";
+  report += "Средняя двигательная активность: " +
+    avgMotion.toFixed(3) + "\n";
+
+  report += "Средний уровень звукового сигнала: " +
+    avgSound.toFixed(2) + "%\n\n";
+
+  report += "ВАЖНО:\n";
+  report +=
+    "Результаты описывают измеримые признаки поведения. " +
+    "Они не устанавливают эмоции, намерения или правдивость " +
+    "высказываний и не являются психологическим диагнозом.\n\n";
+
+  report += "ПОСЛЕДНИЕ НАБЛЮДЕНИЯ:\n";
+
+  session.slice(-10).forEach((s,i) => {
+    report +=
+      `${i+1}. ${s.time || ""}; ` +
+      `руки: ${s.hands}; ` +
+      `движение: ${(s.motion || 0).toFixed(3)}; ` +
+      `звук: ${(s.sound || 0).toFixed(1)}%\n`;
+  });
+
+  $("report").textContent = report;
+}
+
+$("reportBtn").onclick = generateReport;
+
+$("copyReportBtn").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($("report").textContent);
+    alert("Отчёт скопирован.");
+  } catch {
+    alert("Не удалось скопировать. Выделите текст отчёта вручную.");
+  }
+};
+
+refreshProfiles();
+
+window.addEventListener("beforeunload", () => {
+  stopCamera();
+  stopAnalysis();
+  stopAudio();
+
+  if (objectUrl) URL.revokeObjectURL(objectUrl);
 });
 
-function report(){
- document.getElementById('result').textContent=
- 'Видеовход доступен. Для формирования настоящего аналитического отчёта необходимо подключить модели распознавания лица, позы и речи.';
-}
 </script>
 </body>
 </html>
