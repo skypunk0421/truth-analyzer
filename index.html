@@ -3,39 +3,41 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Анализатор истины</title>
 <style>
 *{box-sizing:border-box}
 body{
- margin:0;background:#0b1020;color:#f1f5f9;
- font-family:Arial,sans-serif;padding:20px;
+ margin:0;padding:18px;background:#0b1020;
+ color:#f1f5f9;font-family:Arial,sans-serif
 }
-header{text-align:center;padding:25px 0}
-h1{color:#60a5fa;font-size:27px}
-.subtitle{color:#94a3b8}
 .container{max-width:850px;margin:auto}
+header{text-align:center;padding:20px 0}
+h1{color:#60a5fa;font-size:26px}
 .panel{
  background:#151e30;border:1px solid #334155;
- border-radius:15px;padding:18px;margin:15px 0;
+ border-radius:15px;padding:17px;margin:15px 0
 }
 h2{font-size:19px;color:#93c5fd}
-button,.upload{
- display:inline-block;background:#2563eb;color:white;
- border:0;border-radius:9px;padding:13px 17px;
- font-size:15px;margin:5px;cursor:pointer;
+button,select,.upload{
+ background:#2563eb;color:white;border:0;
+ border-radius:9px;padding:13px;margin:5px;
+ font-size:14px;cursor:pointer
 }
+button.active{background:#059669}
 button:disabled{opacity:.5}
 video{
- width:100%;max-height:420px;background:#020617;
- border-radius:12px;margin-top:12px;
+ width:100%;max-height:430px;background:#020617;
+ border-radius:12px;margin:12px 0
 }
-input[type=file]{max-width:100%;margin:12px 0}
 .stat{
- background:#0b1222;border-radius:10px;
- padding:13px;margin:10px 0;
+ background:#0b1222;border-radius:9px;
+ padding:13px;margin:9px 0
 }
-.muted{color:#94a3b8;font-size:14px}
+.muted{color:#94a3b8;font-size:13px}
+.camera-buttons{display:flex;flex-wrap:wrap}
+.camera-buttons button{flex:1;min-width:130px}
+#cameraStatus{color:#34d399}
 footer{text-align:center;color:#64748b;padding:25px}
 </style>
 </head>
@@ -44,19 +46,33 @@ footer{text-align:center;color:#64748b;padding:25px}
 
 <header>
 <h1>АНАЛИЗАТОР ИСТИНЫ</h1>
-<p class="subtitle">Мультимодальная система анализа поведения</p>
+<p class="muted">Мультимодальная система анализа поведения</p>
 </header>
 
 <section class="panel">
 <h2>01. Видеонаблюдение</h2>
-<p class="muted">Загрузите видеозапись или включите камеру.</p>
 
-<input type="file" id="file" accept="video/*">
+<p>Выберите камеру:</p>
+
+<div class="camera-buttons">
+<button id="frontBtn" onclick="startCamera('user')">
+Фронтальная камера
+</button>
+<button id="rearBtn" onclick="startCamera('environment')">
+Основная камера
+</button>
+</div>
+
+<p id="cameraStatus">Камера не включена</p>
 
 <video id="video" controls playsinline></video>
 
-<button onclick="startCamera()">Включить камеру</button>
 <button onclick="stopCamera()">Выключить камеру</button>
+
+<hr>
+
+<p>Или загрузите видеозапись:</p>
+<input type="file" id="file" accept="video/*">
 </section>
 
 <section class="panel">
@@ -71,6 +87,7 @@ footer{text-align:center;color:#64748b;padding:25px}
 <div class="stat">Темп речи: <span id="speech">Ожидание данных</span></div>
 <div class="stat">Интонация: Ожидание данных</div>
 <div class="stat">Паузы: Ожидание данных</div>
+<div class="stat">Громкость: Ожидание данных</div>
 </section>
 
 <section class="panel">
@@ -78,7 +95,8 @@ footer{text-align:center;color:#64748b;padding:25px}
 <div class="stat">Положение рук: Ожидание данных</div>
 <div class="stat">Положение ног: Ожидание данных</div>
 <div class="stat">Изменение позы: Ожидание данных</div>
-<div class="stat">Общая активность: Ожидание данных</div>
+<div class="stat">Положение головы: Ожидание данных</div>
+<div class="stat">Движения корпуса: Ожидание данных</div>
 </section>
 
 <section class="panel">
@@ -89,43 +107,61 @@ footer{text-align:center;color:#64748b;padding:25px}
 
 <section class="panel">
 <h2>06. Совокупный отчёт</h2>
-<p class="muted">
-Здесь в дальнейшем будет формироваться отчёт
-на основе анализа видео, голоса, мимики и движений.
-</p>
-<div class="stat" id="result">Ожидание анализа...</div>
-<button onclick="report()">Сформировать тестовый отчёт</button>
+<div class="stat" id="result">
+Ожидание данных для анализа
+</div>
+<button onclick="report()">Сформировать отчёт</button>
 </section>
 
 <footer>
-АНАЛИЗАТОР ИСТИНЫ © 2026
-<br><br>
-Система исследовательского анализа поведения.
+АНАЛИЗАТОР ИСТИНЫ © 2026<br><br>
+Исследовательская система анализа поведения.
 Не является детектором лжи.
 </footer>
 </div>
 
 <script>
 const video=document.getElementById('video');
+const statusText=document.getElementById('cameraStatus');
+
 let stream=null;
+let currentCamera=null;
 
-document.getElementById('file').addEventListener('change',e=>{
- const file=e.target.files[0];
- if(!file)return;
- stopCamera();
- video.src=URL.createObjectURL(file);
- video.play();
-});
-
-async function startCamera(){
+async function startCamera(mode){
  try{
-  stream=await navigator.mediaDevices.getUserMedia({
-   video:true,audio:true
-  });
+  stopCamera();
+
+  const constraints={
+   audio:true,
+   video:{
+    facingMode:{ideal:mode},
+    width:{ideal:1280},
+    height:{ideal:720}
+   }
+  };
+
+  stream=await navigator.mediaDevices.getUserMedia(constraints);
+
   video.srcObject=stream;
+  video.controls=false;
   await video.play();
- }catch(e){
-  alert('Не удалось включить камеру. Проверьте разрешения браузера.');
+
+  currentCamera=mode;
+
+  document.getElementById('frontBtn')
+   .classList.toggle('active',mode==='user');
+
+  document.getElementById('rearBtn')
+   .classList.toggle('active',mode==='environment');
+
+  statusText.textContent=
+   mode==='user'
+   ?'Фронтальная камера активна'
+   :'Основная камера активна';
+
+ }catch(error){
+  statusText.textContent='Ошибка камеры: '+error.message;
+  console.error(error);
  }
 }
 
@@ -135,11 +171,29 @@ function stopCamera(){
   stream=null;
  }
  video.srcObject=null;
+ currentCamera=null;
+
+ document.getElementById('frontBtn').classList.remove('active');
+ document.getElementById('rearBtn').classList.remove('active');
+
+ statusText.textContent='Камера выключена';
 }
+
+document.getElementById('file').addEventListener('change',e=>{
+ const file=e.target.files[0];
+ if(!file)return;
+
+ stopCamera();
+ video.srcObject=null;
+ video.src=URL.createObjectURL(file);
+ video.controls=true;
+ video.play();
+ statusText.textContent='Воспроизводится загруженное видео';
+});
 
 function report(){
  document.getElementById('result').textContent=
- 'Тестовый интерфейс работает. Для настоящего анализа необходимо подключить модели искусственного интеллекта.';
+ 'Видеовход доступен. Для формирования настоящего аналитического отчёта необходимо подключить модели распознавания лица, позы и речи.';
 }
 </script>
 </body>
