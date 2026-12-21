@@ -673,61 +673,77 @@ async function loadModels() {
   if (faceModel && poseModel && handModel) return;
 
   $("modelStatus").textContent =
-    "Загружаем нейросетевые модели. Это может занять время...";
+    "Загружаем модели распознавания...";
 
   try {
     const vision = await FilesetResolver.forVisionTasks(
       "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
     );
 
+    $("modelStatus").textContent =
+      "Загружаем модель лица...";
+
     faceModel = await FaceLandmarker.createFromOptions(vision, {
       baseOptions: {
         modelAssetPath:
-          MODEL_BASE +
-          "face_landmarker/float16/1/face_landmarker.task",
-        delegate: "GPU"
+          "https://storage.googleapis.com/mediapipe-models/" +
+          "face_landmarker/face_landmarker/float16/1/" +
+          "face_landmarker.task"
       },
       runningMode: "VIDEO",
       numFaces: 1,
       outputFaceBlendshapes: true
     });
 
+    $("modelStatus").textContent =
+      "Загружаем модель тела...";
+
     poseModel = await PoseLandmarker.createFromOptions(vision, {
       baseOptions: {
         modelAssetPath:
-          MODEL_BASE +
-          "pose_landmarker/float16/1/pose_landmarker.task",
-        delegate: "GPU"
+          "https://storage.googleapis.com/mediapipe-models/" +
+          "pose_landmarker/pose_landmarker_lite/float16/1/" +
+          "pose_landmarker_lite.task"
       },
       runningMode: "VIDEO",
       numPoses: 1
     });
 
+    $("modelStatus").textContent =
+      "Загружаем модель рук...";
+
     handModel = await HandLandmarker.createFromOptions(vision, {
       baseOptions: {
         modelAssetPath:
-          MODEL_BASE +
-          "hand_landmarker/float16/1/hand_landmarker.task",
-        delegate: "GPU"
+          "https://storage.googleapis.com/mediapipe-models/" +
+          "hand_landmarker/hand_landmarker/float16/1/" +
+          "hand_landmarker.task"
       },
       runningMode: "VIDEO",
       numHands: 2
     });
 
     $("modelStatus").textContent =
-      "Все три модели загружены. Распознавание готово.";
+      "Все три модели успешно загружены!";
 
     $("startAnalysisBtn").disabled = false;
 
   } catch (error) {
-    $("modelStatus").textContent =
-      "Ошибка загрузки моделей: " + error.message +
-      ". Проверьте интернет и перезагрузите страницу.";
+    console.error("MediaPipe loading error:", error);
 
-    console.error(error);
+    $("modelStatus").textContent =
+      "Ошибка загрузки: " + error.message;
+
+    alert(
+      "Ошибка загрузки нейросетей:\n" +
+      error.message +
+      "\n\nПроверьте интернет и попробуйте ещё раз."
+    );
+
     throw error;
   }
 }
+
 
 $("startAnalysisBtn").onclick = async () => {
   try {
