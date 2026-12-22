@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -292,9 +291,13 @@ hr {
   </div>
 
   <h2 style="margin-top:18px">Показатели тела</h2>
-  <div id="bodyMetrics" class="muted">
-    Ожидание данных тела.
-  </div>
+  <div id="bodyMetrics" class="muted">Ожидание данных тела.</div>
+
+  <h2 style="margin-top:18px">Динамика движений</h2>
+  <div id="movementMetrics" class="muted">Ожидание данных о движениях.</div>
+
+  <h2 style="margin-top:18px">Положение ног и жесты кистей</h2>
+  <div id="gestureMetrics" class="muted">Ожидание данных.</div>
 </div>
 
 <div class="panel">
@@ -317,10 +320,11 @@ hr {
     Активность звука
     <strong id="soundState">Нет данных</strong>
   </div>
+  <div id="audioMetrics" class="muted">Дополнительные характеристики звука появятся после включения микрофона.</div>
 
   <p class="muted">
-    Здесь измеряется громкость и динамика звукового сигнала.
-    Это ещё не распознавание слов, эмоций или достоверности речи.
+    Измеряются громкость, пересечения нуля и спектральный центр тяжести.
+    Это акустические характеристики, а не распознавание слов, эмоций или лжи.
   </p>
 </div>
 
@@ -402,6 +406,9 @@ let learning = false;
 
 let lastFrameTime = -1;
 let lastPose = null;
+let previousMotion = null;
+let motionHistory = [];
+let audioHistory = [];
 
 let latest = {
   face: false,
@@ -409,6 +416,9 @@ let latest = {
   pose: false,
   hands: 0,
   motion: 0,
+  movement: null,
+  gestures: null,
+  audio: null,
   sound: 0,
   timestamp: null
 };
@@ -771,6 +781,9 @@ function startAnalysis() {
 
   analysisActive = true;
   session = [];
+  previousMotion = null;
+  motionHistory = [];
+  lastPose = null;
 
   $("startAnalysisBtn").disabled = true;
   $("stopAnalysisBtn").disabled = false;
@@ -824,7 +837,7 @@ function processFrame() {
   if (videoSource === "file" && video.ended) {
     stopAnalysis();
     $("cameraStatus").textContent =
-      "Видео закончилось. Анализ остановлен.";
+           "Видео закончилось. Анализ остановлен.";
     return;
   }
 
@@ -1046,6 +1059,9 @@ function getBodyFeatures(pose, hands) {
     }
   }
 
+  const leftKneeAngle = jointAngle(p[23], p[25], p[27]);
+  const rightKneeAngle = jointAngle(p[24], p[26], p[28]);
+
   return {
     visiblePoints: p.filter(pointVisible).length,
     shoulderWidth,
@@ -1056,8 +1072,72 @@ function getBodyFeatures(pose, hands) {
     rightElbowAngle,
     leftWristFaceDistance,
     rightWristFaceDistance,
-    handReach
+    handReach,
+    leftKneeAngle,
+    rightKneeAngle,
+    leftAnkleHeight: pointVisible(p[27]) ? p[27].y : null,
+    rightAnkleHeight: pointVisible(p[28]) ? p[28].y : null
   };
+}
+
+function getMovementFeatures(pose, body) {
+  if (!pose.landmarks?.length) {
+    previousMotion = null;
+    return null;
+  }
+  const p = pose.landmarks[0];
+  const indices = [11, 12, 15, 16, 23, 24];
+  if (!indices.every(i => pointVisible(p[i]))) {
+    previousMotion = null;
+    return null;
+  }
+  const scale = Math.max(body?.shoulderWidth || distance2D(p[11], p[12]), 0.001);
+  const now = performance.now();
+  const current = {
+    time: now,
+    leftHand: {x:p[15].x,y:p[15].y},
+    rightHand: {x:p[16].x,y:p[16].y},
+    torso: {x:(p[11].x+p[12].x)/2,y:(p[11].y+p[12].y)/2},
+    leftFoot: pointVisible(p[27]) ? {x:p[27].x,y:p[27].y} : null,
+    rightFoot: pointVisible(p[28]) ? {x:p[28].x,y:p[28].y} : null
+  };
+  let leftSpeed=0, rightSpeed=0, torsoSpeed=0, leftFootSpeed=0, rightFootSpeed=0;
+  if (previousMotion) {
+    const dt=(now-previousMotion.time)/1000;
+    if (dt>0.015 && dt<0.5) {
+      leftSpeed=distance2D(current.leftHand,previousMotion.leftHand)/scale/dt;
+      rightSpeed=distance2D(current.rightHand,previousMotion.rightHand)/scale/dt;
+      torsoSpeed=distance2D(current.torso,previousMotion.torso)/scale/dt;
+      if(current.leftFoot && previousMotion.leftFoot) leftFootSpeed=distance2D(current.leftFoot,previousMotion.leftFoot)/scale/dt;
+      if(current.rightFoot && previousMotion.rightFoot) rightFootSpeed=distance2D(current.rightFoot,previousMotion.rightFoot)/scale/dt;
+    }
+  }
+  previousMotion=current;
+  const totalSpeed=(leftSpeed+rightSpeed+torsoSpeed+leftFootSpeed+rightFootSpeed)/5;
+  const active=totalSpeed>0.35;
+  motionHistory.push({time:now,speed:totalSpeed,active});
+  motionHistory=motionHistory.filter(x=>now-x.time<=5000);
+  return {
+    leftSpeed,rightSpeed,torsoSpeed,leftFootSpeed,rightFootSpeed,totalSpeed,
+    averageSpeed:average(motionHistory.map(x=>x.speed)),
+    peakSpeed:Math.max(0,...motionHistory.map(x=>x.speed)),
+    activePercent:motionHistory.length?motionHistory.filter(x=>x.active).length/motionHistory.length*100:0,
+    samples:motionHistory.length
+  };
+}
+
+function getGestureFeatures(hands) {
+  const list=hands.landmarks || [];
+  if(!list.length) return {count:0, openness:null, spread:null};
+  const openness=list.map(hand=>{
+    const palm=hand[0];
+    const tips=[hand[8],hand[12],hand[16],hand[20]];
+    const bases=[hand[5],hand[9],hand[13],hand[17]];
+    const lengths=tips.map((tip,i)=>distance2D(palm,tip)/(distance2D(palm,bases[i])||0.001));
+    return average(lengths);
+  });
+  const spreads=list.map(hand=>distance2D(hand[4],hand[20]));
+  return {count:list.length,openness:average(openness),spread:average(spreads)};
 }
 
 function updateResults(face, pose, hands) {
@@ -1067,6 +1147,8 @@ function updateResults(face, pose, hands) {
 
   const faceValues = getFaceValues(face);
   const body = getBodyFeatures(pose, hands);
+  const movement = getMovementFeatures(pose, body);
+  const gestures = getGestureFeatures(hands);
 
   let motion = 0;
 
@@ -1096,6 +1178,9 @@ function updateResults(face, pose, hands) {
     body,
     hands: handCount,
     motion,
+    movement,
+    gestures,
+    audio: latest.audio,
     sound: latest.sound,
     timestamp: new Date().toISOString()
   };
@@ -1156,14 +1241,38 @@ function updateResults(face, pose, hands) {
 Правый локоть: ${body.rightElbowAngle?.toFixed(1) ?? "нет данных"}°.
 Левая рука до лица: ${body.leftWristFaceDistance?.toFixed(2) ?? "нет данных"}.
 Правая рука до лица: ${body.rightWristFaceDistance?.toFixed(2) ?? "нет данных"}.
-Длина жеста: ${body.handReach?.toFixed(2) ?? "нет данных"}.`
+Длина жеста: ${body.handReach?.toFixed(2) ?? "нет данных"}.
+Угол левого колена: ${body.leftKneeAngle?.toFixed(1) ?? "нет данных"}°.
+Угол правого колена: ${body.rightKneeAngle?.toFixed(1) ?? "нет данных"}°.
+Высота левой стопы: ${body.leftAnkleHeight?.toFixed(3) ?? "нет данных"}.
+Высота правой стопы: ${body.rightAnkleHeight?.toFixed(3) ?? "нет данных"}.`
   : "Недостаточно данных о положении тела.";
+
+  $("movementMetrics").textContent = movement
+    ? `Скорость левой руки: ${movement.leftSpeed.toFixed(2)} усл. ед./с.
+Скорость правой руки: ${movement.rightSpeed.toFixed(2)} усл. ед./с.
+Движение корпуса: ${movement.torsoSpeed.toFixed(2)} усл. ед./с.
+Скорость левой стопы: ${movement.leftFootSpeed.toFixed(2)} усл. ед./с.
+Скорость правой стопы: ${movement.rightFootSpeed.toFixed(2)} усл. ед./с.
+Средняя скорость: ${movement.averageSpeed.toFixed(2)} усл. ед./с.
+Пиковая скорость за 5 секунд: ${movement.peakSpeed.toFixed(2)} усл. ед./с.
+Активные измерения: ${movement.activePercent.toFixed(1)}%.`
+     : "Недостаточно видимых ориентиров для оценки динамики.";
+
+  $("gestureMetrics").textContent = gestures.count
+    ? `Обнаружено кистей: ${gestures.count}.
+Относительная раскрытость пальцев: ${gestures.openness.toFixed(2)}.
+Расстояние между большим пальцем и мизинцем: ${gestures.spread.toFixed(3)}.`
+    : "Кисти не обнаружены. Положение ног отображается в показателях тела.";
 
   const sample = {
     faceValues,
     body,
     hands: handCount,
     motion,
+    movement,
+    gestures,
+    audio: latest.audio,
     sound: latest.sound,
     time: latest.timestamp
   };
@@ -1196,6 +1305,25 @@ function numericFeatures(sample) {
     sound: sample.sound || 0
   };
 
+  if (sample.movement) {
+    result.movement_leftSpeed = sample.movement.leftSpeed;
+    result.movement_rightSpeed = sample.movement.rightSpeed;
+    result.movement_torsoSpeed = sample.movement.torsoSpeed;
+    result.movement_leftFootSpeed = sample.movement.leftFootSpeed;
+    result.movement_rightFootSpeed = sample.movement.rightFootSpeed;
+    result.movement_averageSpeed = sample.movement.averageSpeed;
+    result.movement_peakSpeed = sample.movement.peakSpeed;
+    result.movement_activePercent = sample.movement.activePercent;
+  }
+  if (sample.gestures) {
+    result.gesture_openness = sample.gestures.openness;
+    result.gesture_spread = sample.gestures.spread;
+  }
+  if (sample.audio) {
+    result.audio_zeroCrossing = sample.audio.zeroCrossing;
+    result.audio_centroid = sample.audio.centroid;
+  }
+
   Object.entries(sample.faceValues || {}).forEach(([key,value]) => {
     result["face_" + key] = value;
   });
@@ -1218,6 +1346,10 @@ function numericFeatures(sample) {
     sample.body.rightWristFaceDistance;
 
   result.handReach = sample.body.handReach;
+  result.leftKneeAngle = sample.body.leftKneeAngle;
+  result.rightKneeAngle = sample.body.rightKneeAngle;
+  result.leftAnkleHeight = sample.body.leftAnkleHeight;
+  result.rightAnkleHeight = sample.body.rightAnkleHeight;
 }
 
   return result;
@@ -1236,7 +1368,7 @@ function calculateBaseline(samples) {
   keys.forEach(key => {
     const values = all
       .map(item => item[key])
-      .filter(v => Number.isFinite(v));
+      .filter(v => typeof v === "number" && Number.isFinite(v));
 
     if (!values.length) return;
 
@@ -1305,7 +1437,7 @@ function updateBaseline() {
   Object.entries(current).forEach(([key,value]) => {
     const base = p.baseline[key];
 
-    if (!base) return;
+    if (!base || typeof value !== "number" || !Number.isFinite(value)) return;
 
     const difference = value - base.mean;
 
@@ -1377,6 +1509,23 @@ function monitorAudio() {
 
   const rms = Math.sqrt(sum / data.length);
   const level = Math.min(100, rms * 300);
+  let crossings = 0;
+  for (let i=1;i<data.length;i++) {
+    if ((data[i-1] < 128 && data[i] >= 128) || (data[i-1] >= 128 && data[i] < 128)) crossings++;
+  }
+  const zeroCrossing = crossings / data.length;
+  const freq = new Uint8Array(analyser.frequencyBinCount);
+  analyser.getByteFrequencyData(freq);
+  let weighted=0, total=0;
+  for(let i=0;i<freq.length;i++){ weighted += i*freq[i]; total += freq[i]; }
+  const centroid = total ? (weighted/total)*(audioContext.sampleRate/analyser.fftSize) : 0;
+  latest.audio = {rms,zeroCrossing,centroid};
+  audioHistory.push({time:Date.now(),level,zeroCrossing,centroid});
+  audioHistory=audioHistory.filter(x=>Date.now()-x.time<10000);
+  $("audioMetrics").textContent = `RMS: ${rms.toFixed(4)}.
+Частота пересечений нуля: ${zeroCrossing.toFixed(3)}.
+Спектральный центр тяжести: ${centroid.toFixed(0)} Гц.
+Измерения звука за 10 секунд: ${audioHistory.length}.`;
 
   latest.sound = level;
 
@@ -1419,6 +1568,12 @@ function generateReport() {
 
   const avgMotion = average(session.map(s => s.motion || 0));
   const avgSound = average(session.map(s => s.sound || 0));
+  const movementSamples = session.map(s=>s.movement).filter(Boolean);
+  const avgMovement = average(movementSamples.map(m=>m.averageSpeed));
+  const peakMovement = Math.max(0,...movementSamples.map(m=>m.peakSpeed));
+  const activeMovement = average(movementSamples.map(m=>m.activePercent));
+  const gestureSamples = session.map(s=>s.gestures).filter(g=>g && g.count);
+  const avgOpenness = average(gestureSamples.map(g=>g.openness));
 
   let report = "";
 
@@ -1435,7 +1590,12 @@ function generateReport() {
     avgMotion.toFixed(3) + "\n";
 
   report += "Средний уровень звукового сигнала: " +
-    avgSound.toFixed(2) + "%\n\n";
+    avgSound.toFixed(2) + "%\n";
+  report += "Средняя скорость движений: " + avgMovement.toFixed(3) + " усл. ед./с.\n";
+  report += "Пиковая скорость движений: " + peakMovement.toFixed(3) + " усл. ед./с.\n";
+  report += "Доля активных измерений: " + activeMovement.toFixed(1) + "%.\n";
+  report += "Средняя раскрытость пальцев (условный показатель): " +
+    (gestureSamples.length ? avgOpenness.toFixed(3) : "нет данных") + "\n\n";
 
   report += "ВАЖНО:\n";
   report +=
@@ -1479,4 +1639,4 @@ window.addEventListener("beforeunload", () => {
 
 </script>
 </body>
-</html>
+</html>   
