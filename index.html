@@ -1066,7 +1066,7 @@ function updateResults(face, pose, hands) {
   const handCount = hands.landmarks?.length || 0;
 
   const faceValues = getFaceValues(face);
-  const body = getBodyFeatures(pose);
+  const body = getBodyFeatures(pose, hands);
 
   let motion = 0;
 
@@ -1146,11 +1146,18 @@ function updateResults(face, pose, hands) {
     });
   }
 
-  $("bodyMetrics").textContent = hasPose
-    ? `Видимых точек тела: ${body.visiblePoints}. ` +
-      `Ширина между плечами: ${body.shoulderWidth.toFixed(3)}. ` +
-      `Положение запястий: ${body.averageWristHeight.toFixed(3)}.`
-    : "Поза не обнаружена.";
+  $("bodyMetrics").textContent = body
+  ? `Видимых точек тела: ${body.visiblePoints}.
+Ширина плеч: ${body.shoulderWidth.toFixed(3)}.
+Высота запястий: ${body.averageWristHeight.toFixed(3)}.
+Наклон плеч: ${body.shoulderTilt.toFixed(1)}°.
+Наклон корпуса: ${body.torsoLean.toFixed(1)}°.
+Левый локоть: ${body.leftElbowAngle?.toFixed(1) ?? "нет данных"}°.
+Правый локоть: ${body.rightElbowAngle?.toFixed(1) ?? "нет данных"}°.
+Левая рука до лица: ${body.leftWristFaceDistance?.toFixed(2) ?? "нет данных"}.
+Правая рука до лица: ${body.rightWristFaceDistance?.toFixed(2) ?? "нет данных"}.
+Длина жеста: ${body.handReach?.toFixed(2) ?? "нет данных"}.`
+  : "Недостаточно данных о положении тела.";
 
   const sample = {
     faceValues,
@@ -1194,10 +1201,24 @@ function numericFeatures(sample) {
   });
 
   if (sample.body) {
-    result.shoulderWidth = sample.body.shoulderWidth;
-    result.wristHeight = sample.body.averageWristHeight;
-    result.visiblePoints = sample.body.visiblePoints;
-  }
+  result.shoulderWidth = sample.body.shoulderWidth;
+  result.wristHeight = sample.body.averageWristHeight;
+  result.visiblePoints = sample.body.visiblePoints;
+
+  result.shoulderTilt = sample.body.shoulderTilt;
+  result.torsoLean = sample.body.torsoLean;
+
+  result.leftElbowAngle = sample.body.leftElbowAngle;
+  result.rightElbowAngle = sample.body.rightElbowAngle;
+
+  result.leftWristFaceDistance =
+    sample.body.leftWristFaceDistance;
+
+  result.rightWristFaceDistance =
+    sample.body.rightWristFaceDistance;
+
+  result.handReach = sample.body.handReach;
+}
 
   return result;
 }
