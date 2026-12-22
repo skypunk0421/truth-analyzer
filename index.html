@@ -930,36 +930,133 @@ function average(values) {
   return values.reduce((a,b) => a+b, 0) / values.length;
 }
 
-function getBodyFeatures(pose) {
+function pointVisible(p) {
+  return !!p &&
+    (p.visibility === undefined || p.visibility > 0.4);
+}
+
+function distance2D(a, b) {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+function jointAngle(a, b, c) {
+  if (!a || !b || !c) return null;
+
+  const ab = distance2D(a, b);
+  const bc = distance2D(b, c);
+  const ac = distance2D(a, c);
+
+  if (ab === 0 || bc === 0) return null;
+
+  const cosine = Math.max(-1, Math.min(1,
+    (ab * ab + bc * bc - ac * ac) / (2 * ab * bc)
+  ));
+
+  return Math.acos(cosine) * 180 / Math.PI;
+}
+
+function getBodyFeatures(pose, hands) {
   if (!pose.landmarks?.length) return null;
 
-  const points = pose.landmarks[0];
+  const p = pose.landmarks[0];
 
-  const valid = points.filter(p =>
-    p.visibility === undefined || p.visibility > 0.4
+  const required = [11, 12, 13, 14, 15, 16, 23, 24];
+
+  const visible = required.every(i => pointVisible(p[i]));
+
+  if (!visible) return null;
+
+  const leftShoulder = p[11];
+  const rightShoulder = p[12];
+  const leftElbow = p[13];
+  const rightElbow = p[14];
+  const leftWrist = p[15];
+  const rightWrist = p[16];
+  const leftHip = p[23];
+  const rightHip = p[24];
+
+  const shoulderWidth = distance2D(
+    leftShoulder,
+    rightShoulder
   );
 
-  if (!valid.length) return null;
+  const shoulderMid = {
+    x: (leftShoulder.x + rightShoulder.x) / 2,
+    y: (leftShoulder.y + rightShoulder.y) / 2
+  };
 
-  const leftShoulder = points[11];
-  const rightShoulder = points[12];
+  const hipMid = {
+    x: (leftHip.x + rightHip.x) / 2,
+    y: (leftHip.y + rightHip.y) / 2
+  };
 
-  const leftWrist = points[15];
-  const rightWrist = points[16];
+  const shoulderTilt =
+    Math.atan2(
+      rightShoulder.y - leftShoulder.y,
+      rightShoulder.x - leftShoulder.x
+    ) * 180 / Math.PI;
 
-  const shoulderWidth = leftShoulder && rightShoulder
-    ? Math.abs(leftShoulder.x - rightShoulder.x)
-    : 0;
+  const torsoLean =
+    Math.atan2(
+      shoulderMid.x - hipMid.x,
+      hipMid.y - shoulderMid.y
+    ) * 180 / Math.PI;
 
-  const wristHeight = [
-    leftWrist?.visibility > 0.4 ? leftWrist.y : null,
-    rightWrist?.visibility > 0.4 ? rightWrist.y : null
-  ].filter(v => v !== null);
+  const leftElbowAngle = jointAngle(
+    leftShoulder,
+    leftElbow,
+    leftWrist
+  );
+
+  const rightElbowAngle = jointAngle(
+    rightShoulder,
+    rightElbow,
+    rightWrist
+  );
+
+  const nose = p[0];
+
+  const leftWristFaceDistance =
+    pointVisible(nose)
+      ? distance2D(leftWrist, nose) / Math.max(shoulderWidth, 0.001)
+      : null;
+
+  const rightWristFaceDistance =
+    pointVisible(nose)
+      ? distance2D(rightWrist, nose) / Math.max(shoulderWidth, 0.001)
+      : null;
+
+  const wristHeights = [
+    leftWrist.y,
+    rightWrist.y
+  ];
+
+  let handReach = null;
+
+  if (hands.landmarks?.length) {
+    const reaches = hands.landmarks.map(hand => {
+      if (!hand[0] || !hand[12]) return null;
+
+      return distance2D(hand[0], hand[12]) /
+        Math.max(shoulderWidth, 0.001);
+    }).filter(Number.isFinite);
+
+    if (reaches.length) {
+      handReach = average(reaches);
+    }
+  }
 
   return {
-    visiblePoints: valid.length,
+    visiblePoints: p.filter(pointVisible).length,
     shoulderWidth,
-    averageWristHeight: average(wristHeight)
+    averageWristHeight: average(wristHeights),
+    shoulderTilt,
+    torsoLean,
+    leftElbowAngle,
+    rightElbowAngle,
+    leftWristFaceDistance,
+    rightWristFaceDistance,
+    handReach
   };
 }
 
